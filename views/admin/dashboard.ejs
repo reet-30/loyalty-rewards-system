@@ -1,0 +1,14 @@
+<%- include('../partials/admin_header', { title: 'Dashboard', adminNav: true, wide: true }) %>
+<h1>Dashboard</h1>
+<p class="muted">Signed in as <%= admin.username %>. Charts, suspicious-activity flags and the audit log arrive in a later stage.</p>
+
+<div class="cards">
+  <div class="card"><div class="num"><%= stats.users %></div>Customers</div>
+  <div class="card"><div class="num"><%= stats.products %></div>Products</div>
+  <div class="card"><div class="num"><%= stats.batches %></div>Batches</div>
+  <div class="card"><div class="num"><%= stats.codes.total %></div>Codes generated</div>
+  <div class="card"><div class="num"><%= stats.codes.unused %></div>Unused</div>
+  <div class="card"><div class="num"><%= stats.codes.redeemed %></div>Redeemed</div>
+  <div class="card"><div class="num"><%= stats.codes.voided %></div>Voided</div>
+</div>
+<%- include('../partials/footer') %>

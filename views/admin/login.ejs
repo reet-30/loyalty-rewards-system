@@ -1,0 +1,23 @@
+<%- include('../partials/admin_header', { title: 'Admin login', adminNav: false, wide: false }) %>
+<h1>Admin login</h1>
+
+<% if (errors.length > 0) { %>
+  <div class="errors">
+    <ul>
+      <% errors.forEach(function (message) { %>
+        <li><%= message %></li>
+      <% }) %>
+    </ul>
+  </div>
+<% } %>
+
+<form method="post" action="/admin/login">
+  <label for="username">Username</label>
+  <input id="username" name="username" type="text" maxlength="100" required autocomplete="username" value="<%= values.username || '' %>">
+
+  <label for="password">Password</label>
+  <input id="password" name="password" type="password" maxlength="128" required autocomplete="current-password">
+
+  <button type="submit" class="primary">Log in</button>
+</form>
+<%- include('../partials/footer') %>

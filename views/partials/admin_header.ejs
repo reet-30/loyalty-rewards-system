@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= title %> | Loyalty Rewards Admin</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="site-header admin">
+    <a class="brand" href="/admin">Admin</a>
+    <% if (adminNav) { %>
+      <nav>
+        <a href="/admin">Dashboard</a>
+        <a href="/admin/products">Products</a>
+        <a href="/admin/batches">Batches</a>
+        <form method="post" action="/admin/logout" class="inline">
+          <button type="submit" class="link-button">Log out</button>
+        </form>
+      </nav>
+    <% } %>
+  </header>
+  <main class="<%= wide ? 'wide' : '' %>">

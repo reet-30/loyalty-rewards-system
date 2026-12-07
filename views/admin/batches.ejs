@@ -1,0 +1,60 @@
+<%- include('../partials/admin_header', { title: 'Batches', adminNav: true, wide: true }) %>
+<h1>Code batches</h1>
+
+<% if (errors.length > 0) { %>
+  <div class="errors">
+    <ul>
+      <% errors.forEach(function (message) { %>
+        <li><%= message %></li>
+      <% }) %>
+    </ul>
+  </div>
+<% } %>
+
+<table>
+  <thead>
+    <tr><th>Batch</th><th>Product</th><th>Codes</th><th>Redeemed</th><th>Status</th><th>Created</th></tr>
+  </thead>
+  <tbody>
+    <% if (batches.length === 0) { %>
+      <tr><td colspan="6" class="muted">No batches yet.</td></tr>
+    <% } %>
+    <% batches.forEach(function (b) { %>
+      <tr>
+        <td><%= b.id %></td>
+        <td><%= b.product_name %></td>
+        <td><%= b.quantity %></td>
+        <td><%= b.redeemed %></td>
+        <td><%= b.status %></td>
+        <td><%= b.created_at %></td>
+      </tr>
+    <% }) %>
+  </tbody>
+</table>
+
+<h2>Generate a new batch</h2>
+<div class="notice">
+  The codes are shown <strong>only once</strong>, in the CSV file that downloads when you click Generate.
+  The server stores only hashes, so it cannot show them again. Keep the file safe and send it only to your printer.
+</div>
+
+<% if (products.length === 0) { %>
+  <p class="muted">You need at least one active product first. <a href="/admin/products">Add a product</a>.</p>
+<% } else { %>
+  <form method="post" action="/admin/batches">
+    <label for="product_id">Product</label>
+    <select id="product_id" name="product_id" required>
+      <% products.forEach(function (p) { %>
+        <option value="<%= p.id %>" <%= String(values.productId) === String(p.id) ? 'selected' : '' %>>
+          <%= p.name %> (<%= p.points_value %> points)
+        </option>
+      <% }) %>
+    </select>
+
+    <label for="quantity">Number of codes (1 to 5000)</label>
+    <input id="quantity" name="quantity" type="number" min="1" max="5000" required value="<%= values.quantity || '' %>">
+
+    <button type="submit" class="primary">Generate and download CSV</button>
+  </form>
+<% } %>
+<%- include('../partials/footer') %>

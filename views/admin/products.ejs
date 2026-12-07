@@ -1,0 +1,48 @@
+<%- include('../partials/admin_header', { title: 'Products', adminNav: true, wide: true }) %>
+<h1>Products</h1>
+
+<% if (errors.length > 0) { %>
+  <div class="errors">
+    <ul>
+      <% errors.forEach(function (message) { %>
+        <li><%= message %></li>
+      <% }) %>
+    </ul>
+  </div>
+<% } %>
+
+<table>
+  <thead>
+    <tr><th>ID</th><th>Name</th><th>Points per box</th><th>Status</th><th></th></tr>
+  </thead>
+  <tbody>
+    <% if (products.length === 0) { %>
+      <tr><td colspan="5" class="muted">No products yet. Add one below.</td></tr>
+    <% } %>
+    <% products.forEach(function (p) { %>
+      <tr>
+        <td><%= p.id %></td>
+        <td><%= p.name %></td>
+        <td><%= p.points_value %></td>
+        <td><%= p.active ? 'Active' : 'Inactive' %></td>
+        <td>
+          <form method="post" action="/admin/products/<%= p.id %>/toggle" class="inline">
+            <button type="submit" class="small"><%= p.active ? 'Deactivate' : 'Activate' %></button>
+          </form>
+        </td>
+      </tr>
+    <% }) %>
+  </tbody>
+</table>
+
+<h2>Add a product</h2>
+<form method="post" action="/admin/products">
+  <label for="name">Product name</label>
+  <input id="name" name="name" type="text" maxlength="100" required value="<%= values.name || '' %>">
+
+  <label for="points_value">Points per box</label>
+  <input id="points_value" name="points_value" type="number" min="1" max="100000" required value="<%= values.points_value || '' %>">
+
+  <button type="submit" class="primary">Add product</button>
+</form>
+<%- include('../partials/footer') %>
