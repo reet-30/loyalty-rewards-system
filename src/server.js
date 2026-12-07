@@ -1,15 +1,37 @@
-// Entry point. Starts the Express server.
-// Later stages add routes and pages.
+// Entry point. Builds the Express app and starts it.
+// The app is exported so automated tests can use it without opening a port.
 
+const path = require('node:path');
 const express = require('express');
 const db = require('./db'); // opening the database also creates the tables
+const auth = require('./auth');
+const customerRoutes = require('./routes/customer');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-app.get('/', (req, res) => {
-  res.send('Loyalty Rewards System is running.');
+app.disable('x-powered-by');
+app.set('view engine', 'ejs');
+app.set('views', path.join(__dirname, '..', 'views'));
+
+// Basic security headers on every response
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'same-origin');
+  res.setHeader(
+    'Content-Security-Policy',
+    "default-src 'self'; form-action 'self'; frame-ancestors 'none'"
+  );
+  next();
 });
+
+// Read HTML form data (limited to 10 KB)
+app.use(express.urlencoded({ extended: false, limit: '10kb' }));
+app.use(express.static(path.join(__dirname, '..', 'public')));
+
+// On every request: find out who is logged in
+app.use(auth.loadSession);
 
 // Health check: also proves the database answers
 app.get('/health', (req, res) => {
@@ -17,6 +39,25 @@ app.get('/health', (req, res) => {
   res.json({ status: 'ok', database: 'connected', tables: row.tables });
 });
 
-app.listen(PORT, () => {
-  console.log(`Server listening on http://localhost:${PORT}`);
+app.use('/', customerRoutes);
+
+// Unknown page
+app.use((req, res) => {
+  res.status(404).send('Page not found');
 });
+
+// Unexpected error: log it, but do not show details to the visitor
+app.use((err, req, res, next) => {
+  console.error(err);
+  res.status(500).send('Something went wrong');
+});
+
+module.exports = app;
+
+// Start listening only when run directly (not when imported by tests)
+if (require.main === module) {
+  auth.deleteExpiredSessions();
+  app.listen(PORT, () => {
+    console.log(`Server listening on http://localhost:${PORT}`);
+  });
+}
