@@ -5,7 +5,9 @@ const path = require('node:path');
 const express = require('express');
 const db = require('./db'); // opening the database also creates the tables
 const auth = require('./auth');
+const { seedAdmin } = require('./seedAdmin');
 const customerRoutes = require('./routes/customer');
+const adminRoutes = require('./routes/admin');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -39,6 +41,7 @@ app.get('/health', (req, res) => {
   res.json({ status: 'ok', database: 'connected', tables: row.tables });
 });
 
+app.use('/admin', adminRoutes);
 app.use('/', customerRoutes);
 
 // Unknown page
@@ -57,7 +60,14 @@ module.exports = app;
 // Start listening only when run directly (not when imported by tests)
 if (require.main === module) {
   auth.deleteExpiredSessions();
-  app.listen(PORT, () => {
-    console.log(`Server listening on http://localhost:${PORT}`);
-  });
+  seedAdmin()
+    .then(() => {
+      app.listen(PORT, () => {
+        console.log(`Server listening on http://localhost:${PORT}`);
+      });
+    })
+    .catch((err) => {
+      console.error('Startup failed:', err);
+      process.exit(1);
+    });
 }

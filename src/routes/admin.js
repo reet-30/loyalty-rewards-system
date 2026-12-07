@@ -1,0 +1,208 @@
+// Admin pages: login, logout, dashboard, products, batches (with CSV export).
+
+const express = require('express');
+const db = require('../db');
+const auth = require('../auth');
+const audit = require('../audit');
+const { createBatch } = require('../batches');
+const { toCsv } = require('../csv');
+const { formatCode } = require('../codes');
+
+const router = express.Router();
+
+const MAX_BATCH_SIZE = 5000;
+
+// Makes sure errors in async handlers reach the error handler.
+const wrap = (handler) => (req, res, next) =>
+  Promise.resolve(handler(req, res, next)).catch(next);
+
+// "12" -> 12, anything else (blank, "1.5", "abc", "-3") -> null
+function toInt(value) {
+  const text = String(value === undefined || value === null ? '' : value).trim();
+  return /^\d{1,9}$/.test(text) ? Number(text) : null;
+}
+
+// ---------- Login / logout ----------
+
+router.get('/login', (req, res) => {
+  if (req.admin) return res.redirect('/admin');
+  res.render('admin/login', { errors: [], values: {} });
+});
+
+router.post('/login', wrap(async (req, res) => {
+  const body = req.body || {};
+  const username = String(body.username || '').trim();
+  const password = String(body.password || '');
+
+  const tooLong = username.length > 100 || password.length > 128;
+  const admin = tooLong
+    ? undefined
+    : db.prepare('SELECT id, username, password_hash FROM admins WHERE username = ?').get(username);
+
+  // Always do one password check, even for unknown usernames (same timing)
+  const storedHash = admin ? admin.password_hash : await auth.dummyHash;
+  const passwordOk = !tooLong && (await auth.verifyPassword(password, storedHash));
+
+  if (!admin || !passwordOk) {
+    audit.logAction('admin-login', 'admin_login_failed', {
+      username: username.slice(0, 100),
+      ip: req.ip,
+    });
+    return res.status(401).render('admin/login', {
+      errors: ['Invalid username or password.'],
+      values: { username },
+    });
+  }
+
+  auth.deleteExpiredSessions();
+  const token = auth.createSession({ adminId: admin.id });
+  auth.setSessionCookie(res, token);
+  audit.logAction(`admin:${admin.username}`, 'admin_login', { ip: req.ip });
+  res.redirect('/admin');
+}));
+
+router.post('/logout', (req, res) => {
+  if (req.admin) audit.logAction(`admin:${req.admin.username}`, 'admin_logout');
+  auth.destroySession(req.sessionToken);
+  auth.clearSessionCookie(res);
+  res.redirect('/admin/login');
+});
+
+// ---------- Dashboard ----------
+
+router.get('/', auth.requireAdmin, (req, res) => {
+  const count = (table) => db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n;
+  const stats = {
+    users: count('users'),
+    products: count('products'),
+    batches: count('code_batches'),
+    codes: db.prepare(`
+      SELECT COUNT(*) AS total,
+             COALESCE(SUM(status = 'unused'), 0)   AS unused,
+             COALESCE(SUM(status = 'redeemed'), 0) AS redeemed,
+             COALESCE(SUM(status = 'voided'), 0)   AS voided
+      FROM codes
+    `).get(),
+  };
+  res.render('admin/dashboard', { admin: req.admin, stats });
+});
+
+// ---------- Products ----------
+
+function renderProducts(res, status, errors, values) {
+  const products = db
+    .prepare('SELECT id, name, points_value, active FROM products ORDER BY id')
+    .all();
+  res.status(status).render('admin/products', { products, errors, values });
+}
+
+router.get('/products', auth.requireAdmin, (req, res) => {
+  renderProducts(res, 200, [], {});
+});
+
+router.post('/products', auth.requireAdmin, (req, res) => {
+  const body = req.body || {};
+  const name = String(body.name || '').trim();
+  const points = toInt(body.points_value);
+  const errors = [];
+
+  if (name.length < 1 || name.length > 100) errors.push('Name must be 1 to 100 characters.');
+  if (points === null || points < 1 || points > 100000) {
+    errors.push('Points must be a whole number from 1 to 100000.');
+  }
+
+  if (errors.length > 0) {
+    return renderProducts(res, 400, errors, { name, points_value: String(body.points_value || '') });
+  }
+
+  const result = db
+    .prepare('INSERT INTO products (name, points_value) VALUES (?, ?)')
+    .run(name, points);
+  audit.logAction(`admin:${req.admin.username}`, 'product_created', {
+    productId: Number(result.lastInsertRowid),
+    name,
+    points,
+  });
+  res.redirect('/admin/products');
+});
+
+router.post('/products/:id/toggle', auth.requireAdmin, (req, res) => {
+  const id = toInt(req.params.id);
+  if (id === null) return res.status(404).send('Not found');
+
+  const result = db.prepare('UPDATE products SET active = 1 - active WHERE id = ?').run(id);
+  if (result.changes === 0) return res.status(404).send('Not found');
+
+  audit.logAction(`admin:${req.admin.username}`, 'product_toggled', { productId: id });
+  res.redirect('/admin/products');
+});
+
+// ---------- Batches ----------
+
+function renderBatches(res, status, errors, values) {
+  const products = db
+    .prepare('SELECT id, name, points_value FROM products WHERE active = 1 ORDER BY name')
+    .all();
+  const batches = db.prepare(`
+    SELECT b.id, p.name AS product_name, b.quantity, b.status, b.created_at,
+           (SELECT COUNT(*) FROM codes c WHERE c.batch_id = b.id AND c.status = 'redeemed') AS redeemed
+    FROM code_batches b
+    JOIN products p ON p.id = b.product_id
+    ORDER BY b.id DESC
+  `).all();
+  res.status(status).render('admin/batches', { products, batches, errors, values });
+}
+
+router.get('/batches', auth.requireAdmin, (req, res) => {
+  renderBatches(res, 200, [], {});
+});
+
+router.post('/batches', auth.requireAdmin, (req, res) => {
+  const body = req.body || {};
+  const productId = toInt(body.product_id);
+  const quantity = toInt(body.quantity);
+  const errors = [];
+
+  const product =
+    productId === null
+      ? undefined
+      : db.prepare('SELECT id, name, points_value, active FROM products WHERE id = ?').get(productId);
+
+  if (!product || !product.active) errors.push('Please choose an active product.');
+  if (quantity === null || quantity < 1 || quantity > MAX_BATCH_SIZE) {
+    errors.push(`Quantity must be a whole number from 1 to ${MAX_BATCH_SIZE}.`);
+  }
+
+  if (errors.length > 0) {
+    return renderBatches(res, 400, errors, {
+      productId: String(body.product_id || ''),
+      quantity: String(body.quantity || ''),
+    });
+  }
+
+  const { batchId, codes } = createBatch({
+    productId: product.id,
+    quantity,
+    adminId: req.admin.id,
+  });
+
+  audit.logAction(`admin:${req.admin.username}`, 'batch_created', {
+    batchId,
+    productId: product.id,
+    quantity,
+  });
+
+  // The CSV is the ONLY place the plain codes ever appear.
+  const baseUrl = (process.env.BASE_URL || 'http://localhost:3000').replace(/\/+$/, '');
+  const rows = [['code', 'redeem_url', 'product', 'points', 'batch_id']];
+  for (const code of codes) {
+    rows.push([formatCode(code), `${baseUrl}/redeem#code=${code}`, product.name, product.points_value, batchId]);
+  }
+
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="batch-${batchId}.csv"`);
+  res.setHeader('Cache-Control', 'no-store');
+  res.send(toCsv(rows));
+});
+
+module.exports = router;
