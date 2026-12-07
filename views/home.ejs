@@ -1,0 +1,9 @@
+<%- include('partials/header', { title: 'Home' }) %>
+<h1>Welcome</h1>
+<p>Every box you buy contains a secret code. Enter it on this site to earn points, then exchange your points for rewards.</p>
+<% if (!currentUser) { %>
+  <p><a href="/register">Create an account</a> or <a href="/login">log in</a> to get started.</p>
+<% } else { %>
+  <p><a href="/account">Go to my account</a></p>
+<% } %>
+<%- include('partials/footer') %>

@@ -1,0 +1,8 @@
+<%- include('partials/header', { title: 'My account' }) %>
+<h1>Hello, <%= user.name %></h1>
+<p class="muted"><%= user.email %></p>
+
+<h2>Your points</h2>
+<p class="balance"><%= balance %></p>
+<p class="muted">Redeeming box codes and claiming rewards will be added in the next stages.</p>
+<%- include('partials/footer') %>
