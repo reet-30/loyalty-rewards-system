@@ -6,7 +6,8 @@
   "scripts": {
     "start": "node --env-file=.env src/server.js",
     "dev": "node --watch --env-file=.env src/server.js",
-    "test": "node --test"
+    "test": "node --test",
+     "db:init": "node --env-file=.env src/initDb.js"
   },
   "engines": {
     "node": ">=22.13"
