@@ -6,6 +6,7 @@ const express = require('express');
 const db = require('./db'); // opening the database also creates the tables
 const auth = require('./auth');
 const { seedAdmin } = require('./seedAdmin');
+const { limitLogins, deleteOldAttempts } = require('./loginLimit');
 const customerRoutes = require('./routes/customer');
 const adminRoutes = require('./routes/admin');
 
@@ -35,6 +36,10 @@ app.use(express.static(path.join(__dirname, '..', 'public')));
 // On every request: find out who is logged in
 app.use(auth.loadSession);
 
+// Failed-login limits (these run before the login routes below)
+app.post('/login', limitLogins('user'));
+app.post('/admin/login', limitLogins('admin'));
+
 // Health check: also proves the database answers
 app.get('/health', (req, res) => {
   const row = db.prepare('SELECT COUNT(*) AS tables FROM sqlite_master WHERE type = ?').get('table');
@@ -60,6 +65,7 @@ module.exports = app;
 // Start listening only when run directly (not when imported by tests)
 if (require.main === module) {
   auth.deleteExpiredSessions();
+  deleteOldAttempts();
   seedAdmin()
     .then(() => {
       app.listen(PORT, () => {
