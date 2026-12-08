@@ -1,19 +1,28 @@
-// Customer pages: home, register, login, logout, account.
+// Customer pages: home, register, login, logout, account, redeem.
 
 const express = require('express');
 const db = require('../db');
 const auth = require('../auth');
+const { redeemCode, getBalance } = require('../redeem');
 
 const router = express.Router();
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-// Makes sure errors in async handlers reach the error handler (works on any Express version).
+// Makes sure errors in async handlers reach the error handler.
 const wrap = (handler) => (req, res, next) =>
   Promise.resolve(handler(req, res, next)).catch(next);
 
 function cleanEmail(value) {
   return String(value || '').trim().toLowerCase();
+}
+
+// Only one safe "come back to" address is allowed (prevents open-redirect tricks).
+function nextValue(value) {
+  return value === '/redeem' ? '/redeem' : '';
+}
+function safeNext(value) {
+  return nextValue(value) || '/account';
 }
 
 // ---------- Home ----------
@@ -25,8 +34,8 @@ router.get('/', (req, res) => {
 // ---------- Register ----------
 
 router.get('/register', (req, res) => {
-  if (req.user) return res.redirect('/account');
-  res.render('register', { errors: [], values: {} });
+  if (req.user) return res.redirect(safeNext(req.query.next));
+  res.render('register', { errors: [], values: {}, next: nextValue(req.query.next) });
 });
 
 router.post('/register', wrap(async (req, res) => {
@@ -69,20 +78,24 @@ router.post('/register', wrap(async (req, res) => {
 
   if (errors.length > 0) {
     // Never send the password back to the page
-    return res.status(400).render('register', { errors, values: { name, email } });
+    return res.status(400).render('register', {
+      errors,
+      values: { name, email },
+      next: nextValue(body.next),
+    });
   }
 
   auth.deleteExpiredSessions();
   const token = auth.createSession({ userId });
   auth.setSessionCookie(res, token);
-  res.redirect('/account');
+  res.redirect(safeNext(body.next));
 }));
 
 // ---------- Login ----------
 
 router.get('/login', (req, res) => {
-  if (req.user) return res.redirect('/account');
-  res.render('login', { errors: [], values: {} });
+  if (req.user) return res.redirect(safeNext(req.query.next));
+  res.render('login', { errors: [], values: {}, next: nextValue(req.query.next) });
 });
 
 router.post('/login', wrap(async (req, res) => {
@@ -104,13 +117,14 @@ router.post('/login', wrap(async (req, res) => {
     return res.status(401).render('login', {
       errors: ['Invalid email or password.'],
       values: { email },
+      next: nextValue(body.next),
     });
   }
 
   auth.deleteExpiredSessions();
   const token = auth.createSession({ userId: user.id });
   auth.setSessionCookie(res, token);
-  res.redirect('/account');
+  res.redirect(safeNext(body.next));
 }));
 
 // ---------- Logout ----------
@@ -124,11 +138,36 @@ router.post('/logout', (req, res) => {
 // ---------- Account ----------
 
 router.get('/account', auth.requireUser, (req, res) => {
-  // Balance = sum of the points ledger (0 until we add redemptions)
-  const { balance } = db
-    .prepare('SELECT COALESCE(SUM(change), 0) AS balance FROM points_ledger WHERE user_id = ?')
-    .get(req.user.id);
-  res.render('account', { user: req.user, balance });
+  const balance = getBalance(req.user.id);
+  const history = db
+    .prepare(
+      'SELECT change, reason, created_at FROM points_ledger WHERE user_id = ? ORDER BY id DESC LIMIT 10'
+    )
+    .all(req.user.id);
+  res.render('account', { user: req.user, balance, history });
+});
+
+// ---------- Redeem a code ----------
+
+router.get('/redeem', (req, res) => {
+  // Not logged in: go to login and come back here afterwards
+  if (!req.user) return res.redirect('/login?next=/redeem');
+  res.render('redeem', { error: null, success: null });
+});
+
+router.post('/redeem', auth.requireUser, (req, res) => {
+  const body = req.body || {};
+  const result = redeemCode({
+    userId: req.user.id,
+    ip: req.ip,
+    input: String(body.code || '').slice(0, 64),
+  });
+
+  if (result.ok) {
+    return res.render('redeem', { error: null, success: result });
+  }
+  const status = result.reason === 'locked' || result.reason === 'daily_cap' ? 429 : 400;
+  res.status(status).render('redeem', { error: result.message, success: null });
 });
 
 module.exports = router;
