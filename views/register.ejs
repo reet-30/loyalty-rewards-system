@@ -12,6 +12,8 @@
 <% } %>
 
 <form method="post" action="/register">
+  <input type="hidden" name="next" value="<%= next %>">
+
   <label for="name">Name</label>
   <input id="name" name="name" type="text" maxlength="100" required value="<%= values.name || '' %>">
 
@@ -23,5 +25,5 @@
 
   <button type="submit" class="primary">Register</button>
 </form>
-<p class="muted">Already registered? <a href="/login">Log in</a></p>
+<p class="muted">Already registered? <a href="/login<%= next ? '?next=' + next : '' %>">Log in</a></p>
 <%- include('partials/footer') %>

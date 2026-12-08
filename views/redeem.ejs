@@ -1,0 +1,23 @@
+<%- include('partials/header', { title: 'Redeem a code' }) %>
+<h1>Redeem a code</h1>
+<p class="muted">Find the code on the card inside your box and enter it below.</p>
+
+<% if (success) { %>
+  <div class="notice">
+    <strong>Success!</strong> You earned <%= success.points %> points (<%= success.productName %>).
+    Your new balance is <strong><%= success.balance %></strong> points.
+  </div>
+<% } %>
+
+<% if (error) { %>
+  <div class="errors"><%= error %></div>
+<% } %>
+
+<form method="post" action="/redeem" autocomplete="off">
+  <label for="code">Code from inside your box</label>
+  <input id="code" name="code" type="text" maxlength="40" required
+         autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX">
+  <button type="submit" class="primary">Redeem</button>
+</form>
+<p class="muted"><a href="/account">Back to my account</a></p>
+<%- include('partials/footer') %>

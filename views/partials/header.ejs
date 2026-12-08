@@ -5,12 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title><%= title %> | Loyalty Rewards</title>
   <link rel="stylesheet" href="/style.css">
+  <script src="/redeem.js" defer></script>
 </head>
 <body>
   <header class="site-header">
     <a class="brand" href="/">Loyalty Rewards</a>
     <nav>
       <% if (currentUser) { %>
+        <a href="/redeem">Redeem</a>
         <a href="/account">My account</a>
         <form method="post" action="/logout" class="inline">
           <button type="submit" class="link-button">Log out</button>

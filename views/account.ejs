@@ -4,5 +4,23 @@
 
 <h2>Your points</h2>
 <p class="balance"><%= balance %></p>
-<p class="muted">Redeeming box codes and claiming rewards will be added in the next stages.</p>
+<p><a href="/redeem">Redeem a box code</a></p>
+
+<h2>Recent activity</h2>
+<% if (history.length === 0) { %>
+  <p class="muted">No activity yet.</p>
+<% } else { %>
+  <table>
+    <thead><tr><th>Date</th><th>Points</th><th>What</th></tr></thead>
+    <tbody>
+      <% history.forEach(function (h) { %>
+        <tr>
+          <td><%= h.created_at.slice(0, 10) %></td>
+          <td><%= h.change > 0 ? '+' + h.change : h.change %></td>
+          <td><%= h.reason %></td>
+        </tr>
+      <% }) %>
+    </tbody>
+  </table>
+<% } %>
 <%- include('partials/footer') %>
