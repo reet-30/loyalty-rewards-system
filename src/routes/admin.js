@@ -1,4 +1,4 @@
-// Admin pages: login, logout, dashboard, products, batches (with CSV export).
+// Admin pages: login, logout, dashboard, products, batches (CSV export), rewards, claims.
 
 const express = require('express');
 const db = require('../db');
@@ -7,6 +7,7 @@ const audit = require('../audit');
 const { createBatch } = require('../batches');
 const { toCsv } = require('../csv');
 const { formatCode } = require('../codes');
+const { fulfillClaim, cancelClaim } = require('../claims');
 
 const router = express.Router();
 
@@ -203,6 +204,105 @@ router.post('/batches', auth.requireAdmin, (req, res) => {
   res.setHeader('Content-Disposition', `attachment; filename="batch-${batchId}.csv"`);
   res.setHeader('Cache-Control', 'no-store');
   res.send(toCsv(rows));
+});
+
+// ---------- Rewards ----------
+
+function renderRewardsAdmin(res, status, errors, values) {
+  const rewards = db
+    .prepare('SELECT id, name, points_cost, stock, active FROM rewards ORDER BY id')
+    .all();
+  res.status(status).render('admin/rewards', { rewards, errors, values });
+}
+
+router.get('/rewards', auth.requireAdmin, (req, res) => {
+  renderRewardsAdmin(res, 200, [], {});
+});
+
+router.post('/rewards', auth.requireAdmin, (req, res) => {
+  const body = req.body || {};
+  const name = String(body.name || '').trim();
+  const cost = toInt(body.points_cost);
+  const stock = toInt(body.stock);
+  const errors = [];
+
+  if (name.length < 1 || name.length > 100) errors.push('Name must be 1 to 100 characters.');
+  if (cost === null || cost < 1 || cost > 1000000) {
+    errors.push('Points cost must be a whole number from 1 to 1000000.');
+  }
+  if (stock === null || stock > 100000) {
+    errors.push('Stock must be a whole number from 0 to 100000.');
+  }
+
+  if (errors.length > 0) {
+    return renderRewardsAdmin(res, 400, errors, {
+      name,
+      points_cost: String(body.points_cost || ''),
+      stock: String(body.stock || ''),
+    });
+  }
+
+  const result = db
+    .prepare('INSERT INTO rewards (name, points_cost, stock) VALUES (?, ?, ?)')
+    .run(name, cost, stock);
+  audit.logAction(`admin:${req.admin.username}`, 'reward_created', {
+    rewardId: Number(result.lastInsertRowid),
+    name,
+    cost,
+    stock,
+  });
+  res.redirect('/admin/rewards');
+});
+
+router.post('/rewards/:id/toggle', auth.requireAdmin, (req, res) => {
+  const id = toInt(req.params.id);
+  if (id === null) return res.status(404).send('Not found');
+
+  const result = db.prepare('UPDATE rewards SET active = 1 - active WHERE id = ?').run(id);
+  if (result.changes === 0) return res.status(404).send('Not found');
+
+  audit.logAction(`admin:${req.admin.username}`, 'reward_toggled', { rewardId: id });
+  res.redirect('/admin/rewards');
+});
+
+// ---------- Claims ----------
+
+function renderClaims(res, message) {
+  const claims = db
+    .prepare(
+      `SELECT c.id, c.created_at, c.points_spent, c.status,
+              u.name AS user_name, u.email AS user_email, r.name AS reward_name
+         FROM reward_claims c
+         JOIN users u   ON u.id = c.user_id
+         JOIN rewards r ON r.id = c.reward_id
+        ORDER BY (c.status = 'pending') DESC, c.id DESC`
+    )
+    .all();
+  res.render('admin/claims', { claims, message });
+}
+
+router.get('/claims', auth.requireAdmin, (req, res) => {
+  renderClaims(res, null);
+});
+
+router.post('/claims/:id/fulfill', auth.requireAdmin, (req, res) => {
+  const id = toInt(req.params.id);
+  if (id === null) return res.status(404).send('Not found');
+
+  const done = fulfillClaim(id);
+  if (done) audit.logAction(`admin:${req.admin.username}`, 'claim_fulfilled', { claimId: id });
+  if (!done) return renderClaims(res, 'That claim is not pending any more.');
+  res.redirect('/admin/claims');
+});
+
+router.post('/claims/:id/cancel', auth.requireAdmin, (req, res) => {
+  const id = toInt(req.params.id);
+  if (id === null) return res.status(404).send('Not found');
+
+  const done = cancelClaim(id);
+  if (done) audit.logAction(`admin:${req.admin.username}`, 'claim_cancelled', { claimId: id });
+  if (!done) return renderClaims(res, 'That claim is not pending any more.');
+  res.redirect('/admin/claims');
 });
 
 module.exports = router;

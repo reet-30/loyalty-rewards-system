@@ -1,9 +1,10 @@
-// Customer pages: home, register, login, logout, account, redeem.
+// Customer pages: home, register, login, logout, account, redeem, rewards.
 
 const express = require('express');
 const db = require('../db');
 const auth = require('../auth');
 const { redeemCode, getBalance } = require('../redeem');
+const { claimReward } = require('../claims');
 
 const router = express.Router();
 
@@ -168,6 +169,43 @@ router.post('/redeem', auth.requireUser, (req, res) => {
   }
   const status = result.reason === 'locked' || result.reason === 'daily_cap' ? 429 : 400;
   res.status(status).render('redeem', { error: result.message, success: null });
+});
+
+// ---------- Rewards catalog and claims ----------
+
+function renderRewards(req, res, status, error, success) {
+  const rewards = db
+    .prepare('SELECT id, name, points_cost, stock FROM rewards WHERE active = 1 ORDER BY points_cost, id')
+    .all();
+  const claims = db
+    .prepare(
+      `SELECT c.created_at, c.points_spent, c.status, r.name AS reward_name
+         FROM reward_claims c JOIN rewards r ON r.id = c.reward_id
+        WHERE c.user_id = ? ORDER BY c.id DESC LIMIT 10`
+    )
+    .all(req.user.id);
+  res.status(status).render('rewards', {
+    rewards,
+    claims,
+    balance: getBalance(req.user.id),
+    error,
+    success,
+  });
+}
+
+router.get('/rewards', auth.requireUser, (req, res) => {
+  renderRewards(req, res, 200, null, null);
+});
+
+router.post('/rewards/:id/claim', auth.requireUser, (req, res) => {
+  const idText = String(req.params.id || '');
+  if (!/^\d{1,9}$/.test(idText)) return res.status(404).send('Not found');
+
+  const result = claimReward({ userId: req.user.id, rewardId: Number(idText) });
+  if (result.ok) {
+    return renderRewards(req, res, 200, null, `You claimed "${result.rewardName}". The owner will send it to you soon.`);
+  }
+  renderRewards(req, res, 400, result.message, null);
 });
 
 module.exports = router;
