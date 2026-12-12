@@ -1,0 +1,22 @@
+<%- include('../partials/admin_header', { title: 'Void batch', adminNav: true, wide: false }) %>
+<h1>Void batch <%= batch.id %>?</h1>
+
+<div class="errors">
+  This cannot be undone. Every <strong>unused</strong> code in this batch will stop working.
+  Codes that were already redeemed are not affected.
+</div>
+
+<table>
+  <tbody>
+    <tr><th>Product</th><td><%= batch.product_name %></td></tr>
+    <tr><th>Codes in batch</th><td><%= batch.quantity %></td></tr>
+    <tr><th>Already redeemed</th><td><%= batch.redeemed %></td></tr>
+    <tr><th>Unused (will be voided)</th><td><%= batch.unused %></td></tr>
+  </tbody>
+</table>
+
+<form method="post" action="/admin/batches/<%= batch.id %>/void">
+  <button type="submit" class="primary">Yes, void this batch</button>
+</form>
+<p class="muted"><a href="/admin/batches">No, go back</a></p>
+<%- include('../partials/footer') %>

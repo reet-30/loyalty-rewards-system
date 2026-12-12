@@ -1,0 +1,62 @@
+<%- include('../partials/admin_header', { title: 'Suspicious activity', adminNav: true, wide: true }) %>
+<h1>Suspicious activity</h1>
+<p class="muted">
+  Rules over the last <%= t.windowHours %> hours. These are warning signs, not proof of fraud.
+  Many people on one shared Wi-Fi can look like one busy IP address.
+</p>
+
+<h2>Accounts with <%= t.failedCodesPerUser %>+ failed code attempts</h2>
+<table>
+  <thead><tr><th>Customer</th><th>Email</th><th>Failed</th><th>Last attempt</th></tr></thead>
+  <tbody>
+    <% if (s.failedUsers.length === 0) { %><tr><td colspan="4" class="muted">None.</td></tr><% } %>
+    <% s.failedUsers.forEach(function (r) { %>
+      <tr><td><%= r.name %></td><td><%= r.email %></td><td><%= r.fails %></td><td><%= r.last_try %></td></tr>
+    <% }) %>
+  </tbody>
+</table>
+
+<h2>Accounts with <%= t.redemptionsPerUser %>+ redemptions</h2>
+<table>
+  <thead><tr><th>Customer</th><th>Email</th><th>Redemptions</th></tr></thead>
+  <tbody>
+    <% if (s.heavyUsers.length === 0) { %><tr><td colspan="3" class="muted">None.</td></tr><% } %>
+    <% s.heavyUsers.forEach(function (r) { %>
+      <tr><td><%= r.name %></td><td><%= r.email %></td><td><%= r.redemptions %></td></tr>
+    <% }) %>
+  </tbody>
+</table>
+
+<h2>IP addresses with <%= t.failedCodesPerIp %>+ failed code attempts</h2>
+<table>
+  <thead><tr><th>IP address</th><th>Failed attempts</th><th>Accounts</th></tr></thead>
+  <tbody>
+    <% if (s.badIps.length === 0) { %><tr><td colspan="3" class="muted">None.</td></tr><% } %>
+    <% s.badIps.forEach(function (r) { %>
+      <tr><td><%= r.ip %></td><td><%= r.fails %></td><td><%= r.accounts %></td></tr>
+    <% }) %>
+  </tbody>
+</table>
+
+<h2>IP addresses used by <%= t.accountsPerIp %>+ different accounts</h2>
+<table>
+  <thead><tr><th>IP address</th><th>Accounts</th><th>Attempts</th></tr></thead>
+  <tbody>
+    <% if (s.sharedIps.length === 0) { %><tr><td colspan="3" class="muted">None.</td></tr><% } %>
+    <% s.sharedIps.forEach(function (r) { %>
+      <tr><td><%= r.ip %></td><td><%= r.accounts %></td><td><%= r.attempts %></td></tr>
+    <% }) %>
+  </tbody>
+</table>
+
+<h2>Names with <%= t.failedLoginsPerName %>+ failed logins</h2>
+<table>
+  <thead><tr><th>Type</th><th>Email / username</th><th>Failed logins</th><th>Last attempt</th></tr></thead>
+  <tbody>
+    <% if (s.loginFailures.length === 0) { %><tr><td colspan="4" class="muted">None.</td></tr><% } %>
+    <% s.loginFailures.forEach(function (r) { %>
+      <tr><td><%= r.scope %></td><td><%= r.identifier %></td><td><%= r.fails %></td><td><%= r.last_try %></td></tr>
+    <% }) %>
+  </tbody>
+</table>
+<%- include('../partials/footer') %>

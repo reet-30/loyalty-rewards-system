@@ -1,14 +1,60 @@
 <%- include('../partials/admin_header', { title: 'Dashboard', adminNav: true, wide: true }) %>
 <h1>Dashboard</h1>
-<p class="muted">Signed in as <%= admin.username %>. Charts, suspicious-activity flags and the audit log arrive in a later stage.</p>
+<p class="muted">Signed in as <%= admin.username %>.</p>
 
+<% if (stats.pendingClaims > 0) { %>
+  <div class="notice">
+    <%= stats.pendingClaims %> reward claim(s) waiting for you. <a href="/admin/claims">Open claims</a>
+  </div>
+<% } %>
+
+<h2>Codes</h2>
+<div class="cards">
+  <div class="card"><div class="num"><%= stats.codes.total %></div>Generated</div>
+  <div class="card"><div class="num"><%= stats.codes.unused %></div>Unused</div>
+  <div class="card"><div class="num"><%= stats.codes.redeemed %></div>Redeemed</div>
+  <div class="card"><div class="num"><%= stats.codes.voided %></div>Voided</div>
+  <div class="card"><div class="num"><%= stats.failedToday %></div>Failed attempts (24h)</div>
+</div>
+
+<h2>Points</h2>
+<div class="cards">
+  <div class="card"><div class="num"><%= stats.points.earned %></div>Issued from codes</div>
+  <div class="card"><div class="num"><%= stats.points.spent %></div>Spent on rewards</div>
+  <div class="card"><div class="num"><%= stats.points.refunded %></div>Refunded</div>
+  <div class="card"><div class="num"><%= stats.points.outstanding %></div>Owed to customers now</div>
+</div>
+
+<h2>Business</h2>
 <div class="cards">
   <div class="card"><div class="num"><%= stats.users %></div>Customers</div>
   <div class="card"><div class="num"><%= stats.products %></div>Products</div>
   <div class="card"><div class="num"><%= stats.batches %></div>Batches</div>
-  <div class="card"><div class="num"><%= stats.codes.total %></div>Codes generated</div>
-  <div class="card"><div class="num"><%= stats.codes.unused %></div>Unused</div>
-  <div class="card"><div class="num"><%= stats.codes.redeemed %></div>Redeemed</div>
-  <div class="card"><div class="num"><%= stats.codes.voided %></div>Voided</div>
 </div>
+
+<h2>By product</h2>
+<table>
+  <thead><tr><th>Product</th><th>Generated</th><th>Redeemed</th><th>Voided</th></tr></thead>
+  <tbody>
+    <% if (stats.byProduct.length === 0) { %>
+      <tr><td colspan="4" class="muted">No products yet.</td></tr>
+    <% } %>
+    <% stats.byProduct.forEach(function (p) { %>
+      <tr><td><%= p.name %></td><td><%= p.generated %></td><td><%= p.redeemed %></td><td><%= p.voided %></td></tr>
+    <% }) %>
+  </tbody>
+</table>
+
+<h2>Redemptions per day (last 14 days)</h2>
+<table>
+  <thead><tr><th>Day</th><th>Redemptions</th><th></th></tr></thead>
+  <tbody>
+    <% if (stats.perDay.length === 0) { %>
+      <tr><td colspan="3" class="muted">No redemptions yet.</td></tr>
+    <% } %>
+    <% stats.perDay.forEach(function (d) { %>
+      <tr><td><%= d.day %></td><td><%= d.n %></td><td><%= '#'.repeat(Math.min(d.n, 40)) %></td></tr>
+    <% }) %>
+  </tbody>
+</table>
 <%- include('../partials/footer') %>

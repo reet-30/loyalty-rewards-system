@@ -1,0 +1,22 @@
+<%- include('../partials/admin_header', { title: 'Audit log', adminNav: true, wide: true }) %>
+<h1>Audit log</h1>
+<p class="muted">The 200 most recent admin actions, newest first.</p>
+
+<table>
+  <thead><tr><th>ID</th><th>Time (UTC)</th><th>Who</th><th>Action</th><th>Details</th></tr></thead>
+  <tbody>
+    <% if (entries.length === 0) { %>
+      <tr><td colspan="5" class="muted">Nothing logged yet.</td></tr>
+    <% } %>
+    <% entries.forEach(function (e) { %>
+      <tr>
+        <td><%= e.id %></td>
+        <td><%= e.created_at %></td>
+        <td><%= e.actor %></td>
+        <td><%= e.action %></td>
+        <td><%= e.details || '' %></td>
+      </tr>
+    <% }) %>
+  </tbody>
+</table>
+<%- include('../partials/footer') %>

@@ -1,11 +1,15 @@
 <%- include('../partials/admin_header', { title: 'Batches', adminNav: true, wide: true }) %>
 <h1>Code batches</h1>
 
+<% if (message) { %>
+  <div class="notice"><%= message %></div>
+<% } %>
+
 <% if (errors.length > 0) { %>
   <div class="errors">
     <ul>
-      <% errors.forEach(function (message) { %>
-        <li><%= message %></li>
+      <% errors.forEach(function (text) { %>
+        <li><%= text %></li>
       <% }) %>
     </ul>
   </div>
@@ -13,11 +17,11 @@
 
 <table>
   <thead>
-    <tr><th>Batch</th><th>Product</th><th>Codes</th><th>Redeemed</th><th>Status</th><th>Created</th></tr>
+    <tr><th>Batch</th><th>Product</th><th>Codes</th><th>Redeemed</th><th>Status</th><th>Created</th><th></th></tr>
   </thead>
   <tbody>
     <% if (batches.length === 0) { %>
-      <tr><td colspan="6" class="muted">No batches yet.</td></tr>
+      <tr><td colspan="7" class="muted">No batches yet.</td></tr>
     <% } %>
     <% batches.forEach(function (b) { %>
       <tr>
@@ -27,6 +31,11 @@
         <td><%= b.redeemed %></td>
         <td><%= b.status %></td>
         <td><%= b.created_at %></td>
+        <td>
+          <% if (b.status === 'active') { %>
+            <a href="/admin/batches/<%= b.id %>/void">Void batch</a>
+          <% } %>
+        </td>
       </tr>
     <% }) %>
   </tbody>
@@ -57,4 +66,12 @@
     <button type="submit" class="primary">Generate and download CSV</button>
   </form>
 <% } %>
+
+<h2>Void a single code</h2>
+<p class="muted">Use this for one lost or leaked card. Type the code exactly as printed. Only unused codes can be voided.</p>
+<form method="post" action="/admin/codes/void" autocomplete="off">
+  <label for="code">Code</label>
+  <input id="code" name="code" type="text" maxlength="40" required placeholder="XXXX-XXXX-XXXX">
+  <button type="submit" class="primary">Void this code</button>
+</form>
 <%- include('../partials/footer') %>
