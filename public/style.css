@@ -1,32 +1,79 @@
+﻿/* Ivory & Gold theme.
+   All colours live in the variables below, so changing the look = changing these lines. */
+:root {
+  --bg: #f7f3ec;
+  --surface: #fffdf9;
+  --ink: #1f1b16;
+  --muted: #6f665b;
+  --line: #e4dccd;
+  --brand: #1e2a28;
+  --brand-admin: #2b2330;
+  --gold: #b08d57;
+  --gold-dark: #8a6a35;
+  --on-brand: #f7f3ec;
+  --error-bg: #f8e9e6;
+  --error-line: #e3b3aa;
+  --error-text: #7d2a1f;
+  --notice-bg: #f6efdc;
+  --notice-line: #dcc88f;
+  --notice-text: #5c4710;
+}
+
 * { box-sizing: border-box; }
 
 body {
   margin: 0;
-  font-family: system-ui, Arial, sans-serif;
-  background: #f5f6f8;
-  color: #1f2933;
-  line-height: 1.5;
+  font-family: system-ui, "Segoe UI", Arial, sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  line-height: 1.6;
 }
+
+h1, h2, h3 {
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+  color: var(--ink);
+}
+
+h1 { font-size: 1.9rem; margin-top: 0; }
+h2 { font-size: 1.3rem; margin-top: 32px; }
+
+a { color: var(--gold-dark); }
+a:hover { color: var(--ink); }
 
 .site-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 12px 24px;
-  background: #1f3a5f;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 14px 28px;
+  background: var(--brand);
+  border-bottom: 3px solid var(--gold);
 }
 
-.site-header.admin { background: #3b2f4a; }
+.site-header.admin { background: var(--brand-admin); }
 
 .site-header a,
 .link-button {
-  color: #ffffff;
+  color: var(--on-brand);
   text-decoration: none;
-  margin-left: 16px;
-  font-size: 1rem;
+  margin-left: 20px;
+  font-size: 0.95rem;
+  letter-spacing: 0.3px;
 }
 
-.site-header .brand { font-weight: bold; font-size: 1.2rem; margin-left: 0; }
+.site-header a:hover,
+.link-button:hover { color: var(--gold); }
+
+.site-header .brand {
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 600;
+  font-size: 1.35rem;
+  letter-spacing: 1px;
+  margin-left: 0;
+}
 
 form.inline { display: inline; }
 
@@ -40,70 +87,155 @@ form.inline { display: inline; }
 
 main {
   max-width: 480px;
-  margin: 32px auto;
-  padding: 24px;
-  background: #ffffff;
-  border-radius: 8px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
+  margin: 40px auto;
+  padding: 32px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  box-shadow: 0 8px 24px rgba(31, 27, 22, 0.06);
 }
 
-main.wide { max-width: 960px; }
+main.wide { max-width: 1000px; }
 
-label { display: block; margin-top: 16px; font-weight: 600; }
+label {
+  display: block;
+  margin-top: 18px;
+  font-weight: 600;
+  font-size: 0.9rem;
+  letter-spacing: 0.2px;
+}
 
 input,
 select {
   width: 100%;
-  padding: 10px;
-  margin-top: 4px;
-  border: 1px solid #b8c2cc;
+  padding: 11px 12px;
+  margin-top: 6px;
+  border: 1px solid #cfc5b2;
   border-radius: 4px;
   font-size: 1rem;
+  font-family: inherit;
   background: #ffffff;
+  color: var(--ink);
+}
+
+input:focus,
+select:focus,
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
 }
 
 button.primary {
-  margin-top: 24px;
-  padding: 10px 20px;
-  background: #1f3a5f;
-  color: #ffffff;
-  border: none;
+  margin-top: 26px;
+  padding: 12px 26px;
+  background: var(--brand);
+  color: var(--on-brand);
+  border: 1px solid var(--brand);
   border-radius: 4px;
-  font-size: 1rem;
+  font-size: 0.95rem;
+  font-family: inherit;
+  letter-spacing: 0.6px;
   cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+button.primary:hover {
+  background: var(--gold-dark);
+  border-color: var(--gold-dark);
 }
 
 button.small {
-  padding: 4px 10px;
-  border: 1px solid #b8c2cc;
+  padding: 5px 12px;
+  border: 1px solid var(--gold);
   border-radius: 4px;
-  background: #f5f6f8;
+  background: transparent;
+  color: var(--ink);
+  font-family: inherit;
   cursor: pointer;
 }
 
-.errors {
-  background: #fdecea;
-  border: 1px solid #f5b5af;
-  color: #8a1c13;
-  padding: 8px 16px;
-  border-radius: 4px;
+button.small:hover {
+  background: var(--gold);
+  color: #ffffff;
 }
 
-.notice {
-  background: #fff8e1;
-  border: 1px solid #f0d78a;
-  color: #6b5200;
-  padding: 8px 16px;
+.errors {
+  background: var(--error-bg);
+  border: 1px solid var(--error-line);
+  border-left: 4px solid var(--error-text);
+  color: var(--error-text);
+  padding: 10px 16px;
   border-radius: 4px;
+  margin: 16px 0;
+}
+
+.errors ul { margin: 0; padding-left: 18px; }
+
+.notice {
+  background: var(--notice-bg);
+  border: 1px solid var(--notice-line);
+  border-left: 4px solid var(--gold);
+  color: var(--notice-text);
+  padding: 10px 16px;
+  border-radius: 4px;
+  margin: 16px 0;
 }
 
 table { width: 100%; border-collapse: collapse; margin-top: 16px; }
-th, td { padding: 8px; border-bottom: 1px solid #e1e5ea; text-align: left; }
-th { background: #f5f6f8; }
 
-.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 16px; margin-top: 16px; }
-.card { border: 1px solid #e1e5ea; border-radius: 8px; padding: 16px; background: #fafbfc; }
-.card .num { font-size: 2rem; font-weight: bold; }
+th, td {
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
 
-.balance { font-size: 2.5rem; font-weight: bold; margin: 8px 0; }
-.muted { color: #6b7785; font-size: 0.9rem; }
+th {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--muted);
+  border-bottom: 2px solid var(--gold);
+  background: transparent;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.card {
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--gold);
+  border-radius: 4px;
+  padding: 16px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.card .num {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 2.1rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.balance {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 3rem;
+  font-weight: 600;
+  margin: 8px 0;
+  color: var(--gold-dark);
+}
+
+.muted { color: var(--muted); font-size: 0.9rem; }
+
+@media (max-width: 600px) {
+  .site-header { padding: 12px 16px; }
+  .site-header a, .link-button { margin-left: 12px; }
+  main { margin: 16px 12px; padding: 20px; }
+  main.wide { overflow-x: auto; }
+}
