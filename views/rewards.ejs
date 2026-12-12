@@ -1,0 +1,58 @@
+<%- include('partials/header', { title: 'Rewards' }) %>
+<h1>Rewards</h1>
+<p>Your balance: <strong><%= balance %></strong> points</p>
+
+<% if (success) { %>
+  <div class="notice"><%= success %></div>
+<% } %>
+<% if (error) { %>
+  <div class="errors"><%= error %></div>
+<% } %>
+
+<% if (rewards.length === 0) { %>
+  <p class="muted">No rewards are available yet. Please check back soon.</p>
+<% } else { %>
+  <table>
+    <thead><tr><th>Reward</th><th>Points</th><th>In stock</th><th></th></tr></thead>
+    <tbody>
+      <% rewards.forEach(function (r) { %>
+        <tr>
+          <td><%= r.name %></td>
+          <td><%= r.points_cost %></td>
+          <td><%= r.stock %></td>
+          <td>
+            <% if (r.stock === 0) { %>
+              <span class="muted">Out of stock</span>
+            <% } else if (balance < r.points_cost) { %>
+              <span class="muted">Not enough points</span>
+            <% } else { %>
+              <form method="post" action="/rewards/<%= r.id %>/claim" class="inline">
+                <button type="submit" class="small">Claim</button>
+              </form>
+            <% } %>
+          </td>
+        </tr>
+      <% }) %>
+    </tbody>
+  </table>
+<% } %>
+
+<h2>My claims</h2>
+<% if (claims.length === 0) { %>
+  <p class="muted">You have not claimed anything yet.</p>
+<% } else { %>
+  <table>
+    <thead><tr><th>Date</th><th>Reward</th><th>Points</th><th>Status</th></tr></thead>
+    <tbody>
+      <% claims.forEach(function (c) { %>
+        <tr>
+          <td><%= c.created_at.slice(0, 10) %></td>
+          <td><%= c.reward_name %></td>
+          <td><%= c.points_spent %></td>
+          <td><%= c.status %></td>
+        </tr>
+      <% }) %>
+    </tbody>
+  </table>
+<% } %>
+<%- include('partials/footer') %>
