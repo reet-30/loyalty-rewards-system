@@ -1,4 +1,5 @@
-// Admin pages: login, logout, dashboard, products, batches (CSV export), rewards, claims.
+// Admin pages: login, logout, dashboard, products, batches (CSV export, voiding),
+// rewards, claims, suspicious activity, audit log.
 
 const express = require('express');
 const db = require('../db');
@@ -8,6 +9,8 @@ const { createBatch } = require('../batches');
 const { toCsv } = require('../csv');
 const { formatCode } = require('../codes');
 const { fulfillClaim, cancelClaim } = require('../claims');
+const { getDashboardStats, getSuspicious, THRESHOLDS } = require('../stats');
+const { voidBatch, voidCode } = require('../voiding');
 
 const router = express.Router();
 
@@ -72,20 +75,20 @@ router.post('/logout', (req, res) => {
 // ---------- Dashboard ----------
 
 router.get('/', auth.requireAdmin, (req, res) => {
-  const count = (table) => db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n;
-  const stats = {
-    users: count('users'),
-    products: count('products'),
-    batches: count('code_batches'),
-    codes: db.prepare(`
-      SELECT COUNT(*) AS total,
-             COALESCE(SUM(status = 'unused'), 0)   AS unused,
-             COALESCE(SUM(status = 'redeemed'), 0) AS redeemed,
-             COALESCE(SUM(status = 'voided'), 0)   AS voided
-      FROM codes
-    `).get(),
-  };
-  res.render('admin/dashboard', { admin: req.admin, stats });
+  res.render('admin/dashboard', { admin: req.admin, stats: getDashboardStats() });
+});
+
+// ---------- Suspicious activity and audit log ----------
+
+router.get('/suspicious', auth.requireAdmin, (req, res) => {
+  res.render('admin/suspicious', { s: getSuspicious(), t: THRESHOLDS });
+});
+
+router.get('/audit', auth.requireAdmin, (req, res) => {
+  const entries = db
+    .prepare('SELECT id, actor, action, details, created_at FROM audit_log ORDER BY id DESC LIMIT 200')
+    .all();
+  res.render('admin/audit', { entries });
 });
 
 // ---------- Products ----------
@@ -140,7 +143,7 @@ router.post('/products/:id/toggle', auth.requireAdmin, (req, res) => {
 
 // ---------- Batches ----------
 
-function renderBatches(res, status, errors, values) {
+function renderBatches(res, status, errors, values, message = null) {
   const products = db
     .prepare('SELECT id, name, points_value FROM products WHERE active = 1 ORDER BY name')
     .all();
@@ -151,7 +154,7 @@ function renderBatches(res, status, errors, values) {
     JOIN products p ON p.id = b.product_id
     ORDER BY b.id DESC
   `).all();
-  res.status(status).render('admin/batches', { products, batches, errors, values });
+  res.status(status).render('admin/batches', { products, batches, errors, values, message });
 }
 
 router.get('/batches', auth.requireAdmin, (req, res) => {
@@ -204,6 +207,55 @@ router.post('/batches', auth.requireAdmin, (req, res) => {
   res.setHeader('Content-Disposition', `attachment; filename="batch-${batchId}.csv"`);
   res.setHeader('Cache-Control', 'no-store');
   res.send(toCsv(rows));
+});
+
+// ---------- Voiding ----------
+
+function findBatchForVoid(id) {
+  return db.prepare(`
+    SELECT b.id, b.status, b.quantity, p.name AS product_name,
+           (SELECT COUNT(*) FROM codes c WHERE c.batch_id = b.id AND c.status = 'redeemed') AS redeemed,
+           (SELECT COUNT(*) FROM codes c WHERE c.batch_id = b.id AND c.status = 'unused')   AS unused
+    FROM code_batches b JOIN products p ON p.id = b.product_id
+    WHERE b.id = ?
+  `).get(id);
+}
+
+// Confirmation page (voiding cannot be undone)
+router.get('/batches/:id/void', auth.requireAdmin, (req, res) => {
+  const id = toInt(req.params.id);
+  if (id === null) return res.status(404).send('Not found');
+
+  const batch = findBatchForVoid(id);
+  if (!batch) return res.status(404).send('Not found');
+  if (batch.status !== 'active') {
+    return renderBatches(res, 400, ['That batch is already voided.'], {});
+  }
+  res.render('admin/void_batch', { batch });
+});
+
+router.post('/batches/:id/void', auth.requireAdmin, (req, res) => {
+  const id = toInt(req.params.id);
+  if (id === null) return res.status(404).send('Not found');
+
+  const result = voidBatch(id);
+  if (!result) return renderBatches(res, 400, ['That batch does not exist or is already voided.'], {});
+
+  audit.logAction(`admin:${req.admin.username}`, 'batch_voided', {
+    batchId: id,
+    codesVoided: result.codesVoided,
+  });
+  renderBatches(res, 200, [], {}, `Batch ${id} voided. ${result.codesVoided} unused code(s) no longer work.`);
+});
+
+router.post('/codes/void', auth.requireAdmin, (req, res) => {
+  const result = voidCode(String((req.body && req.body.code) || '').slice(0, 64));
+
+  if (!result.ok) return renderBatches(res, 400, [result.message], {});
+
+  // The plain code is never written to the log, only the database id.
+  audit.logAction(`admin:${req.admin.username}`, 'code_voided', { codeId: result.codeId });
+  renderBatches(res, 200, [], {}, 'Code voided. It can no longer be redeemed.');
 });
 
 // ---------- Rewards ----------
