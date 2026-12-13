@@ -2,7 +2,6 @@
 
 A reward system for a factory that sells products in boxes. Each box contains a card with a unique secret code. Customers enter the code on the website to earn points, then exchange points for rewards. The factory owner uses an admin area to create codes, manage rewards, void batches and watch for fraud.
 
-Assignment 2 submission. Deployed link: none.
 
 ## Features
 
